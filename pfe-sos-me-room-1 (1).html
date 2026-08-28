@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Room 1</title>
+<style>
+  :root{
+    --navy:#364396;
+    --border:#7679b4;
+    --ink:#364396;
+    --white:#ffffff;
+    --gold:#d8a24a;
+    --font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:var(--font);
+    background:#eef0f8;
+    min-height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+  }
+  .wrap{ width:100%; max-width:340px; display:flex; flex-direction:column; gap:14px; }
+
+  .card{
+    background:var(--navy);
+    border:1px solid var(--border);
+    border-radius:2px;
+    padding:26px 16px;
+    display:flex;
+    flex-direction:column;
+    gap:30px;
+    box-shadow:0 10px 30px rgba(20,26,70,0.25);
+  }
+
+  .qblock{ display:flex; flex-direction:column; gap:12px; }
+
+  .prompt{
+    color:var(--white);
+    font-weight:700;
+    font-size:13.5px;
+    line-height:1.4;
+    text-align:center;
+    padding:0 6px;
+  }
+
+  .track{
+    position:relative;
+    background:var(--white);
+    border-radius:2px;
+    min-height:44px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 14px;
+    cursor:pointer;
+    touch-action:none;
+    user-select:none;
+  }
+  .opt{
+    color:var(--ink);
+    font-weight:700;
+    font-size:11.5px;
+    letter-spacing:.01em;
+    text-transform:uppercase;
+    line-height:1.25;
+    max-width:40%;
+    position:relative;
+    z-index:1;
+    transition:opacity .2s ease;
+  }
+  .opt.b{ text-align:right; }
+  .opt.dim{ opacity:.45; }
+
+  .chevron{
+    position:absolute; top:50%; left:50%;
+    width:52px; height:38px;
+    transform:translate(-50%,-50%);
+    transition:left .22s cubic-bezier(.4,0,.2,1);
+    pointer-events:none; z-index:2;
+  }
+  .chevron svg{ width:100%; height:100%; overflow:visible; }
+  .chevron polygon{
+    fill:var(--navy);
+    stroke:rgba(255,255,255,0.85);
+    stroke-width:1.5;
+    transition:fill .3s ease;
+  }
+  .qblock.correct .chevron polygon{ fill:#3f7d5c; }
+
+  /* --- completion / next-room icon --- */
+  .status-row{
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    padding-top:2px;
+  }
+  .status-text{
+    color:rgba(255,255,255,0.65);
+    font-size:11px; font-weight:700; letter-spacing:.12em;
+    text-transform:uppercase; transition:color .3s ease;
+  }
+  .status-text.solved{ color:var(--gold); }
+
+  .next-icon{
+    width:58px; height:58px;
+    border-radius:50%;
+    background:var(--white);
+    border:none;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    opacity:0; transform:scale(.85);
+    pointer-events:none;
+    transition:opacity .4s ease, transform .4s ease, filter .2s ease;
+    box-shadow:0 6px 18px rgba(0,0,0,0.25);
+  }
+  .next-icon.show{ opacity:1; transform:scale(1); pointer-events:auto; }
+  .next-icon:hover{ filter:brightness(0.95); }
+  .next-icon svg{ width:22px; height:16px; }
+  .next-icon polygon{ fill:var(--navy); }
+  .next-label{
+    color:rgba(255,255,255,0.85);
+    font-size:10.5px; font-weight:700; letter-spacing:.1em;
+    text-transform:uppercase; text-align:center;
+    opacity:0; transition:opacity .4s ease;
+  }
+  .next-label.show{ opacity:1; }
+
+  @media (prefers-reduced-motion: reduce){ *{ transition-duration:.001ms !important; } }
+
+  /* ============================================================
+     EDIT MODE — only appears when the page URL has ?edit=1
+     Not shown to players. This lets whoever manages the game
+     change questions/answers/next-room link without touching code.
+     ============================================================ */
+  .editor{
+    background:#ffffff;
+    border:1px solid #d7dae8;
+    border-radius:6px;
+    padding:16px;
+    display:none;
+    flex-direction:column;
+    gap:16px;
+    font-family:var(--font);
+  }
+  .editor.show{ display:flex; }
+  .editor h2{ margin:0; font-size:14px; color:#1b2b2e; }
+  .editor .note{ font-size:11.5px; color:#666; line-height:1.5; margin:0; }
+  .eq{ border:1px solid #e2e5f0; border-radius:5px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .eq label{ font-size:11px; font-weight:700; color:#444; text-transform:uppercase; letter-spacing:.04em; }
+  .eq input[type=text], .editor input[type=url]{
+    width:100%; padding:7px 8px; font-size:13px; border:1px solid #cfd3e4; border-radius:4px; font-family:var(--font);
+  }
+  .eq-row{ display:flex; gap:8px; }
+  .eq-row > div{ flex:1; }
+  .correct-toggle{ display:flex; gap:6px; }
+  .correct-toggle button{
+    flex:1; padding:6px; border-radius:4px; border:1px solid #cfd3e4; background:#f6f7fb;
+    font-size:11px; font-weight:700; cursor:pointer; color:#444;
+  }
+  .correct-toggle button.active{ background:var(--navy); color:#fff; border-color:var(--navy); }
+  .editor-actions{ display:flex; gap:8px; }
+  .editor-actions button{
+    flex:1; padding:10px; border-radius:5px; border:none; font-weight:700; font-size:12.5px; cursor:pointer;
+  }
+  .btn-apply{ background:var(--navy); color:#fff; }
+  .btn-download{ background:var(--gold); color:#2b2200; }
+  .edit-toggle-link{
+    align-self:center; font-size:11px; color:#8a8fbd; text-decoration:underline; cursor:pointer; background:none; border:none;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="card"></div>
+  <button class="edit-toggle-link" id="editToggle" style="display:none;">Edit this game</button>
+  <div class="editor" id="editor"></div>
+</div>
+
+<!--
+  CONFIG lives here as plain JSON — this is what the editor panel
+  reads from and writes back to. You can also hand-edit values
+  directly in this block if you're comfortable doing so.
+-->
+<script type="application/json" id="config-data">
+{
+  "questions": [
+    {
+      "prompt": "What symptoms are all patients exhibiting?",
+      "optionA": "Allergies",
+      "optionB": "Scaly, lime green-colored skin",
+      "correct": "B"
+    },
+    {
+      "prompt": "What location did all four patients visit?",
+      "optionA": "Sunset Grove Trail",
+      "optionB": "Pieland",
+      "correct": "B"
+    },
+    {
+      "prompt": "On which parts of the body are the patients experiencing irritated skin?",
+      "optionA": "Hands and face",
+      "optionB": "Legs and back",
+      "correct": "A"
+    }
+  ],
+  "showStatusLine": true,
+  "nextRoomUrl": "https://teliportme.com/virtualtour/6dfbd826",
+  "postMessageOnSolve": true
+}
+</script>
+
+<script>
+// Capture the file exactly as it was loaded, BEFORE any dynamic
+// content is built. This is what "Download updated game" edits and
+// re-downloads, so the exported file is always a clean standalone copy.
+const PRISTINE_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+let CONFIG = JSON.parse(document.getElementById('config-data').textContent);
+
+const params = new URLSearchParams(location.search);
+const isEditMode = params.get('edit') === '1';
+const nextUrlOverride = params.get('next'); // still supported for quick testing
+
+const card = document.getElementById('card');
+const editToggle = document.getElementById('editToggle');
+const editorEl = document.getElementById('editor');
+
+let state = [];
+let solved = false;
+
+function chevronSVG(){
+  return `<svg viewBox="0 0 52 38" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="0,3 26,3 49,19 26,35 0,35 16,19"></polygon>
+  </svg>`;
+}
+function arrowIconSVG(){
+  return `<svg viewBox="0 0 22 16" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="0,1 10,1 22,8 10,15 0,15 8,8"></polygon>
+  </svg>`;
+}
+
+function buildGame(){
+  card.innerHTML = '';
+  state = CONFIG.questions.map(() => null);
+  solved = false;
+
+  CONFIG.questions.forEach((q, i) => {
+    const block = document.createElement('div');
+    block.className = 'qblock';
+    block.dataset.correctSide = q.correct;
+    block.innerHTML = `
+      <div class="prompt">${q.prompt}</div>
+      <div class="track" data-index="${i}">
+        <div class="opt a dim">${q.optionA}</div>
+        <div class="opt b dim">${q.optionB}</div>
+        <div class="chevron">${chevronSVG()}</div>
+      </div>
+    `;
+    card.appendChild(block);
+
+    const track = block.querySelector('.track');
+    const chevron = block.querySelector('.chevron');
+    const optA = block.querySelector('.opt.a');
+    const optB = block.querySelector('.opt.b');
+
+    function setSide(side, pct){
+      state[i] = side;
+      chevron.style.left = pct + '%';
+      optA.classList.toggle('dim', side !== 'A');
+      optB.classList.toggle('dim', side !== 'B');
+      evaluate();
+    }
+    function xToInfo(clientX){
+      const rect = track.getBoundingClientRect();
+      let pct = ((clientX - rect.left) / rect.width) * 100;
+      pct = Math.max(12, Math.min(88, pct));
+      const side = pct < 50 ? 'A' : 'B';
+      return { side, snapPct: side === 'A' ? 18 : 82 };
+    }
+    let dragging = false;
+    function start(e){ dragging = true; move(e); }
+    function move(e){
+      if(!dragging) return;
+      const x = e.touches ? e.touches[0].clientX : e.clientX;
+      const { side, snapPct } = xToInfo(x);
+      setSide(side, snapPct);
+    }
+    function end(){ dragging = false; }
+    track.addEventListener('mousedown', start);
+    track.addEventListener('click', (e) => { const {side,snapPct} = xToInfo(e.clientX); setSide(side, snapPct); });
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    track.addEventListener('touchstart', start, {passive:true});
+    window.addEventListener('touchmove', move, {passive:true});
+    window.addEventListener('touchend', end);
+  });
+
+  const row = document.createElement('div');
+  row.className = 'status-row';
+  row.innerHTML = `
+    ${CONFIG.showStatusLine ? '<div class="status-text" id="statusText">0 OF ' + CONFIG.questions.length + ' CONFIRMED</div>' : ''}
+    <button class="next-icon" id="nextIcon" aria-label="Go to next room">${arrowIconSVG()}</button>
+    <div class="next-label" id="nextLabel">Next room</div>
+  `;
+  card.appendChild(row);
+}
+
+function evaluate(){
+  if(solved) return;
+  const blocks = [...card.querySelectorAll('.qblock')];
+  let correctCount = 0, allAnswered = true, allCorrect = true;
+
+  blocks.forEach((block, i) => {
+    const val = state[i];
+    if(val === null){ allAnswered = false; allCorrect = false; return; }
+    const isCorrect = val === block.dataset.correctSide;
+    block.classList.toggle('correct', isCorrect);
+    if(isCorrect) correctCount++; else allCorrect = false;
+  });
+
+  const statusText = document.getElementById('statusText');
+  if(statusText) statusText.textContent = correctCount + ' OF ' + CONFIG.questions.length + ' CONFIRMED';
+
+  if(allAnswered && allCorrect) solve();
+}
+
+function solve(){
+  solved = true;
+  const statusText = document.getElementById('statusText');
+  const nextIcon = document.getElementById('nextIcon');
+  const nextLabel = document.getElementById('nextLabel');
+  const nextUrl = nextUrlOverride || CONFIG.nextRoomUrl;
+
+  if(statusText){ statusText.textContent = 'ALL FINDINGS CONFIRMED'; statusText.classList.add('solved'); }
+  nextIcon.classList.add('show');
+  nextLabel.classList.add('show');
+
+  if(nextUrl){
+    nextIcon.addEventListener('click', () => { location.href = nextUrl; });
+  } else {
+    nextLabel.textContent = 'Solved — no link set yet';
+  }
+  if(CONFIG.postMessageOnSolve){
+    window.parent.postMessage({ event: 'room-solved', room: 'room-1' }, '*');
+  }
+}
+
+buildGame();
+
+// Safety net: some browsers restore this exact page (including the
+// "solved" state) from cache when someone hits the back button
+// instead of the icon. Force a clean reset whenever that happens.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) buildGame();
+});
+
+/* ============================================================
+   EDIT MODE
+   ============================================================ */
+if(isEditMode){
+  editToggle.style.display = 'none'; // editor is already open via ?edit=1
+  editorEl.classList.add('show');
+  renderEditor();
+}
+
+function renderEditor(){
+  editorEl.innerHTML = `
+    <h2>Edit Room 1</h2>
+    <p class="note">Change the prompts, answer text, which side is correct, and the link the round arrow icon should open once solved. Click "Apply" to preview instantly on this page, then "Download updated game" to save a new file you can upload in place of this one.</p>
+    <div id="eqList"></div>
+    <div>
+      <label style="font-size:11px;font-weight:700;color:#444;text-transform:uppercase;">Next room link (for the arrow icon)</label>
+      <input type="url" id="nextUrlInput" placeholder="https://..." value="${CONFIG.nextRoomUrl || ''}">
+    </div>
+    <div class="editor-actions">
+      <button class="btn-apply" id="applyBtn">Apply &amp; Preview</button>
+      <button class="btn-download" id="downloadBtn">Download updated game</button>
+    </div>
+  `;
+  const eqList = document.getElementById('eqList');
+  CONFIG.questions.forEach((q, i) => {
+    const eq = document.createElement('div');
+    eq.className = 'eq';
+    eq.innerHTML = `
+      <label>Question ${i+1}</label>
+      <input type="text" data-field="prompt" data-i="${i}" value="${escapeAttr(q.prompt)}">
+      <div class="eq-row">
+        <div>
+          <label>Option A</label>
+          <input type="text" data-field="optionA" data-i="${i}" value="${escapeAttr(q.optionA)}">
+        </div>
+        <div>
+          <label>Option B</label>
+          <input type="text" data-field="optionB" data-i="${i}" value="${escapeAttr(q.optionB)}">
+        </div>
+      </div>
+      <label>Correct answer</label>
+      <div class="correct-toggle" data-i="${i}">
+        <button data-side="A" class="${q.correct === 'A' ? 'active' : ''}">A — ${escapeAttr(q.optionA)}</button>
+        <button data-side="B" class="${q.correct === 'B' ? 'active' : ''}">B — ${escapeAttr(q.optionB)}</button>
+      </div>
+    `;
+    eqList.appendChild(eq);
+  });
+
+  eqList.querySelectorAll('.correct-toggle').forEach(group => {
+    group.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+  });
+
+  document.getElementById('applyBtn').addEventListener('click', applyEdits);
+  document.getElementById('downloadBtn').addEventListener('click', () => { applyEdits(); downloadUpdatedGame(); });
+}
+
+function escapeAttr(str){
+  return String(str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+}
+
+function applyEdits(){
+  const eqList = document.getElementById('eqList');
+  eqList.querySelectorAll('.eq').forEach((eq, i) => {
+    CONFIG.questions[i].prompt = eq.querySelector('[data-field="prompt"]').value;
+    CONFIG.questions[i].optionA = eq.querySelector('[data-field="optionA"]').value;
+    CONFIG.questions[i].optionB = eq.querySelector('[data-field="optionB"]').value;
+    const activeBtn = eq.querySelector('.correct-toggle button.active');
+    CONFIG.questions[i].correct = activeBtn ? activeBtn.dataset.side : CONFIG.questions[i].correct;
+  });
+  CONFIG.nextRoomUrl = document.getElementById('nextUrlInput').value.trim();
+  buildGame();
+  renderEditor(); // rebuild labels on the A/B toggle buttons to match new option text
+}
+
+function downloadUpdatedGame(){
+  const updatedJson = JSON.stringify(CONFIG, null, 2);
+  const updatedHtml = PRISTINE_HTML.replace(
+    /(<script type="application\/json" id="config-data">)([\s\S]*?)(<\/script>)/,
+    (m, open, _old, close) => open + '\n' + updatedJson + '\n' + close
+  );
+  const blob = new Blob([updatedHtml], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pfe-sos-me-room-1.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+</script></body></html>
