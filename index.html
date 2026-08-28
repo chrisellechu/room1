@@ -338,7 +338,17 @@ function solve(){
   nextLabel.classList.add('show');
 
   if(nextUrl){
-    nextIcon.addEventListener('click', () => { location.href = nextUrl; });
+    nextIcon.addEventListener('click', () => {
+      // Navigate the whole page (breaks out of the TeliportMe iframe)
+      // rather than just this embedded frame.
+      try {
+        window.top.location.href = nextUrl;
+      } catch (err) {
+        // Cross-origin top navigation can be blocked by the embedding
+        // page's own frame policy — fall back to navigating this frame.
+        location.href = nextUrl;
+      }
+    });
   } else {
     nextLabel.textContent = 'Solved — no link set yet';
   }
